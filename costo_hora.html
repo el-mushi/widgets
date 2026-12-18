@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Money Timer Horizontal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root[data-theme="dark"] {
+            --bg-body: #191919;
+            --bg-card: #222226;
+            --shadow-light: #2c2c31;
+            --shadow-dark: #111113;
+            --text-primary: #ffffff;
+            --text-secondary: #7a7a8c;
+            --dial-bg: #18181c;
+            --glow-color: rgba(0, 229, 255, 0.6);
+            --accent-cyan: #00e5ff;
+            --accent-purple: #8a2be2;
+            --accent-green: #00e676;
+            --money-color: #00e5ff;
+            --money-glow: 0 0 10px rgba(0, 229, 255, 0.3);
+        }
+
+        :root[data-theme="light"] {
+            --bg-body: #FFFFFF; /* FONDO BLANCO PURO EN MODO CLARO */
+            --bg-card: #d2dae4;
+            --shadow-light: #e8f0f8;
+            --shadow-dark: #aeb7c2;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --dial-bg: #2d3139;
+            --glow-color: rgba(0, 229, 255, 0.65);
+            --accent-cyan: #0284c7;
+            --accent-purple: #7c3aed;
+            --accent-green: #10b981;
+            --money-color: #0f172a;
+            --money-glow: none;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* CARD HORIZONTAL COMPACTA (SIN SOMBRA) */
+        .horizontal-card {
+            width: 100%;
+            max-width: 560px;
+            background: var(--bg-card);
+            border-radius: 24px;
+            padding: 16px 22px;
+            box-shadow: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Sección 1: Dinero y Tiempo */
+        .info-section {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-width: 130px;
+        }
+
+        .money-display {
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--money-color);
+            text-shadow: var(--money-glow);
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+        }
+
+        .sub-info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.68rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-top: 3px;
+        }
+
+        .sub-info .badge {
+            color: var(--accent-cyan);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        /* Sección 2: Barra de Progreso */
+        .progress-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.62rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .progress-bar-track {
+            width: 100%;
+            height: 6px;
+            border-radius: 8px;
+            background: var(--dial-bg);
+            box-shadow: inset 1px 1px 3px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 8px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+            box-shadow: 0 0 8px var(--glow-color);
+            transition: width 0.1s linear;
+        }
+
+        /* Sección 3: Controles Compactos */
+        .controls-section {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-action {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-primary);
+            box-shadow: 3px 3px 7px var(--shadow-dark),
+                        -3px -3px 7px var(--shadow-light);
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .btn-action:active, .btn-action.active {
+            box-shadow: inset 2px 2px 4px var(--shadow-dark),
+                        inset -2px -2px 4px var(--shadow-light);
+            color: var(--accent-cyan);
+        }
+
+        .btn-mode {
+            padding: 0 10px;
+            height: 34px;
+            border-radius: 17px;
+            background: var(--bg-card);
+            border: none;
+            cursor: pointer;
+            color: var(--accent-cyan);
+            font-size: 0.65rem;
+            font-weight: 700;
+            box-shadow: 3px 3px 7px var(--shadow-dark),
+                        -3px -3px 7px var(--shadow-light);
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .btn-mode:active {
+            box-shadow: inset 2px 2px 4px var(--shadow-dark),
+                        inset -2px -2px 4px var(--shadow-light);
+        }
+
+        /* Popover Flotante para cambiar la Tarifa $/h */
+        .rate-popover-wrapper {
+            position: relative;
+        }
+
+        .rate-popover {
+            position: absolute;
+            bottom: 44px;
+            right: 0;
+            background: var(--bg-card);
+            padding: 8px;
+            border-radius: 14px;
+            box-shadow: 6px 6px 16px var(--shadow-dark),
+                        -6px -6px 16px var(--shadow-light);
+            display: none;
+            gap: 6px;
+            z-index: 10;
+        }
+
+        .rate-popover.open {
+            display: flex;
+        }
+
+        input.neumorphic-input {
+            width: 90px;
+            padding: 6px 8px;
+            border: none;
+            border-radius: 10px;
+            background: var(--bg-card);
+            box-shadow: inset 2px 2px 4px var(--shadow-dark),
+                        inset -2px -2px 4px var(--shadow-light);
+            color: var(--text-primary);
+            font-size: 0.7rem;
+            outline: none;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        button.btn-save {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 10px;
+            background: var(--bg-card);
+            box-shadow: 2px 2px 4px var(--shadow-dark),
+                        -2px -2px 4px var(--shadow-light);
+            color: var(--accent-cyan);
+            font-weight: 700;
+            font-size: 0.65rem;
+            cursor: pointer;
+        }
+
+        @media (max-width: 520px) {
+            .horizontal-card {
+                flex-direction: column;
+                align-items: stretch;
+                padding: 16px;
+                gap: 12px;
+            }
+            .info-section {
+                align-items: center;
+                text-align: center;
+            }
+            .controls-section {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="horizontal-card">
+        <!-- Sección 1: Dinero y Tiempo -->
+        <div class="info-section">
+            <div class="money-display" id="moneyDisplay">$ 0.00</div>
+            <div class="sub-info">
+                <span id="timeDisplay">00:00:00</span>
+                <span>•</span>
+                <span class="badge" id="modeBadge">8am-5pm</span>
+            </div>
+        </div>
+
+        <!-- Sección 2: Barra de Progreso -->
+        <div class="progress-section">
+            <div class="progress-header">
+                <span id="pctText">0.0%</span>
+                <span id="rateLabel">$8,277.77/h</span>
+            </div>
+            <div class="progress-bar-track">
+                <div class="progress-bar-fill" id="progressBarFill"></div>
+            </div>
+        </div>
+
+        <!-- Sección 3: Controles Compactos -->
+        <div class="controls-section">
+            <button class="btn-mode" id="modeBtn" title="Cambiar Modo (8am-5pm / Libre)">8a5</button>
+
+            <button class="btn-action" id="playBtn" title="Iniciar / Pausar">
+                <svg id="playIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+
+            <button class="btn-action" id="resetBtn" title="Reiniciar">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+
+            <div class="rate-popover-wrapper">
+                <button class="btn-action" id="rateBtn" title="Ajustar $/h">$/h</button>
+                <div class="rate-popover" id="ratePopover">
+                    <input type="number" id="hourlyRateInput" class="neumorphic-input" value="8277.77" step="0.01">
+                    <button id="saveRateBtn" class="btn-save">OK</button>
+                </div>
+            </div>
+
+            <button class="btn-action" id="themeBtn" title="Cambiar Tema">🌗</button>
+        </div>
+    </div>
+
+    <script>
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+            document.documentElement.setAttribute('data-theme', 'light');
+        }
+
+        let currentMode = '8a5';
+        let startTimeStr = '08:00';
+        let endTimeStr = '17:00';
+        let hourlyRate = 8277.77;
+
+        let isRunning = true;
+        let freeStartTime = 0;
+        let freeAccumulatedTime = 0;
+        let bonusTimeMs = 0;
+
+        const moneyDisplay = document.getElementById('moneyDisplay');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const modeBadge = document.getElementById('modeBadge');
+        const pctText = document.getElementById('pctText');
+        const rateLabel = document.getElementById('rateLabel');
+        const progressBarFill = document.getElementById('progressBarFill');
+        const playBtn = document.getElementById('playBtn');
+        const playIcon = document.getElementById('playIcon');
+        const resetBtn = document.getElementById('resetBtn');
+        const modeBtn = document.getElementById('modeBtn');
+        const rateBtn = document.getElementById('rateBtn');
+        const ratePopover = document.getElementById('ratePopover');
+        const hourlyRateInput = document.getElementById('hourlyRateInput');
+        const saveRateBtn = document.getElementById('saveRateBtn');
+        const themeBtn = document.getElementById('themeBtn');
+
+        function formatCurrency(amount) {
+            return '$ ' + amount.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function formatTime(ms) {
+            const totalSec = Math.floor(ms / 1000);
+            const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+            const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+            const s = String(totalSec % 60).padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+
+        function calculateRealClockState() {
+            const now = new Date();
+            const [startH, startM] = startTimeStr.split(':').map(Number);
+            const [endH, endM] = endTimeStr.split(':').map(Number);
+
+            const startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), startH, startM, 0, 0);
+            const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), endH, endM, 0, 0);
+
+            let totalShiftMs = endDate - startDate;
+            if (totalShiftMs <= 0) totalShiftMs += 24 * 3600 * 1000;
+
+            let elapsedMs = 0;
+            if (now < startDate) elapsedMs = 0;
+            else if (now > endDate) elapsedMs = totalShiftMs;
+            else elapsedMs = now - startDate;
+
+            return { elapsedMs, totalShiftMs };
+        }
+
+        function updateLoop() {
+            let currentTotalMs = 0;
+            let targetMs = 9 * 3600 * 1000;
+            let pct = 0;
+
+            if (currentMode === '8a5') {
+                const clockState = calculateRealClockState();
+                currentTotalMs = clockState.elapsedMs + bonusTimeMs;
+                targetMs = clockState.totalShiftMs;
+                pct = Math.min(100, (currentTotalMs / targetMs) * 100);
+            } else if (currentMode === 'libre') {
+                currentTotalMs = freeAccumulatedTime + bonusTimeMs + (isRunning ? (performance.now() - freeStartTime) : 0);
+                pct = ((currentTotalMs % (3600 * 1000)) / (3600 * 1000)) * 100;
+            }
+
+            const ratePerMs = hourlyRate / (3600 * 1000);
+            const totalEarned = currentTotalMs * ratePerMs;
+
+            moneyDisplay.textContent = formatCurrency(totalEarned);
+            timeDisplay.textContent = formatTime(currentTotalMs);
+            pctText.textContent = `${pct.toFixed(1)}%`;
+            progressBarFill.style.width = `${pct}%`;
+
+            requestAnimationFrame(updateLoop);
+        }
+
+        modeBtn.addEventListener('click', () => {
+            if (currentMode === '8a5') {
+                currentMode = 'libre';
+                modeBtn.textContent = "Libre";
+                modeBadge.textContent = "Libre";
+                isRunning = false;
+                freeAccumulatedTime = 0;
+                playIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
+            } else {
+                currentMode = '8a5';
+                modeBtn.textContent = "8a5";
+                modeBadge.textContent = "8am-5pm";
+                isRunning = true;
+                playIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
+            }
+        });
+
+        rateBtn.addEventListener('click', () => {
+            ratePopover.classList.toggle('open');
+            rateBtn.classList.toggle('active');
+        });
+
+        saveRateBtn.addEventListener('click', () => {
+            const val = parseFloat(hourlyRateInput.value);
+            if (!isNaN(val) && val > 0) {
+                hourlyRate = val;
+                rateLabel.textContent = `${formatCurrency(hourlyRate)}/h`;
+                ratePopover.classList.remove('open');
+                rateBtn.classList.remove('active');
+            }
+        });
+
+        playBtn.addEventListener('click', () => {
+            if (!isRunning) {
+                isRunning = true;
+                freeStartTime = performance.now();
+                playIcon.innerHTML = `<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>`;
+            } else {
+                isRunning = false;
+                freeAccumulatedTime += (performance.now() - freeStartTime);
+                playIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isRunning = false;
+            freeAccumulatedTime = 0;
+            bonusTimeMs = 0;
+            playIcon.innerHTML = `<path d="M8 5v14l11-7z"/>`;
+        });
+
+        themeBtn.addEventListener('click', () => {
+            const currentTheme = document.documentElement.getAttribute('data-theme');
+            document.documentElement.setAttribute('data-theme', currentTheme === 'dark' ? 'light' : 'dark');
+        });
+
+        rateLabel.textContent = `${formatCurrency(hourlyRate)}/h`;
+        updateLoop();
+    </script>
+</body>
+</html>
