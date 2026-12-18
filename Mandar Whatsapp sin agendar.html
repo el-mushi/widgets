@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Abrir WhatsApp</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --text: #37352f;
+      --border: #e0e0e0;
+      --input-bg: #f7f6f3;
+      --accent: #25d366;
+      --accent-hover: #1ebe5b;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #191919;
+        --text: #ebebeb;
+        --border: #2f2f2f;
+        --input-bg: #252525;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    form {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    input {
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    #prefix {
+      width: 68px;
+      text-align: center;
+    }
+
+    #phone {
+      flex: 1;
+      min-width: 0;
+    }
+
+    button {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+  </style>
+</head>
+<body>
+  <form id="wa-form">
+    <input id="prefix" type="text" value="549" title="Código de país (ej: 549 para Argentina)" />
+    <input id="phone" type="tel" placeholder="Número (ej: 291 123 4567)" autofocus required />
+    <button type="submit">Abrir</button>
+  </form>
+
+  <script>
+    const form = document.getElementById("wa-form");
+    const prefixInput = document.getElementById("prefix");
+    const phoneInput = document.getElementById("phone");
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const prefix = prefixInput.value.replace(/\D/g, "");
+      let number = phoneInput.value.replace(/\D/g, "");
+
+      if (!number) return;
+
+      // Si el número pegado empieza con 0 (ej. 0291...), se lo quita
+      if (number.startsWith("0")) {
+        number = number.slice(1);
+      }
+
+      // Evita duplicar el prefijo si ya vino incluido al pegar
+      const fullNumber = number.startsWith(prefix) ? number : prefix + number;
+      window.open(`https://wa.me/${fullNumber}`, "_blank", "noopener,noreferrer");
+      phoneInput.value = "";
+    });
+  </script>
+</body>
+</html>
