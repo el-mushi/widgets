@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Planilla - CSV en UTF-8 y PDF</title>
+  <title>Planilla - CSV en UTF-8, PDF y Carrito</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -17,7 +17,7 @@
     .toolbar {
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -30,18 +30,37 @@
     .toolbar h1 { font-size: 1rem; font-weight: 600; }
     .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     .btn {
-      padding: 8px 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
       font-size: 0.875rem;
       font-weight: 600;
       border: 2px solid transparent;
       border-radius: 6px;
       cursor: pointer;
+      text-decoration: none;
     }
     .btn-primary { background-color: #c1f11d; color: #17171c; }
     .btn-secondary { background-color: transparent; color: #f3eee2; border-color: #f3eee2; }
+    .btn-danger { background-color: #fd1f4a; color: #ffffff; }
+    .btn-sm { padding: 4px 9px; font-size: 0.8rem; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .status { font-size: 0.85rem; color: #c1f11d; }
-    .container { padding: 20px; overflow-x: auto; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 18px;
+      padding: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .container { overflow-x: auto; }
     .msg {
       background: #ffffff;
       border-left: 4px solid #17171c;
@@ -75,6 +94,110 @@
       border-top: 2px solid #17171c;
       border-bottom: 2px solid #17171c;
     }
+    td.price-cell {
+      cursor: pointer;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 0.12s ease;
+    }
+    td.price-cell:hover {
+      background-color: #c1f11d !important;
+      color: #17171c;
+      outline: 2px solid #17171c;
+      outline-offset: -2px;
+    }
+
+    .cart-panel {
+      position: sticky;
+      top: 68px;
+      background: #ffffff;
+      border: 2px solid #17171c;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .cart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #17171c;
+      padding-bottom: 8px;
+    }
+    .cart-header h2 { font-size: 1rem; }
+    .cart-items {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+    .cart-empty {
+      font-size: 0.85rem;
+      color: #52525b;
+      padding: 12px 0;
+    }
+    .cart-item {
+      border: 1px solid #d4d4d8;
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #faf9f6;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cart-item-title { font-size: 0.875rem; font-weight: 700; }
+    .cart-item-meta { font-size: 0.8rem; color: #3f3f46; }
+    .cart-item-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .qty-box { display: inline-flex; align-items: center; gap: 4px; }
+    .qty-input {
+      width: 48px;
+      padding: 3px 6px;
+      border: 1px solid #17171c;
+      border-radius: 4px;
+      text-align: center;
+      font-size: 0.82rem;
+    }
+    .cart-footer {
+      border-top: 1px solid #d4d4d8;
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cart-total {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      z-index: 50;
+      background: #17171c;
+      color: #c1f11d;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
   </style>
 </head>
 <body>
@@ -83,17 +206,47 @@
     <h1>Planilla pública</h1>
     <div class="actions">
       <span id="status" class="status">Descargando CSV...</span>
+      <a
+        id="btnSheet"
+        class="btn btn-secondary"
+        href="https://docs.google.com/spreadsheets/d/e/2PACX-1vQiOW6EsIY08fwxSGlEilFuC4V7IMp2nulPVp9sAGS_rd9jBQ3kTVD89v72oq6nEBRhc3gVoQN2WtAy/pubhtml?gid=1707354824&single=true&headers=false"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Ver sheet original
+      </a>
       <button id="btnRefresh" class="btn btn-secondary">Actualizar</button>
       <button id="btnPdf" class="btn btn-primary" disabled>Descargar PDF</button>
     </div>
   </header>
 
-  <main class="container" id="tableContainer"></main>
+  <div class="layout">
+    <main class="container" id="tableContainer"></main>
+
+    <aside class="cart-panel" aria-label="Carrito">
+      <div class="cart-header">
+        <h2>Carrito (<span id="cartCount">0</span>)</h2>
+        <button id="btnClearCart" class="btn btn-secondary btn-sm" style="color:#17171c;border-color:#17171c;">Vaciar</button>
+      </div>
+      <div id="cartItems" class="cart-items">
+        <p class="cart-empty">Hacé clic en cualquier precio de la tabla para agregarlo.</p>
+      </div>
+      <div class="cart-footer">
+        <div class="cart-total">
+          <span>Total estimado</span>
+          <span id="cartTotal">$0</span>
+        </div>
+        <button id="btnCopyTxt" class="btn btn-primary" disabled>Copiar TXT UTF-8</button>
+      </div>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast"></div>
 
   <script>
+    const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQiOW6EsIY08fwxSGlEilFuC4V7IMp2nulPVp9sAGS_rd9jBQ3kTVD89v72oq6nEBRhc3gVoQN2WtAy/pubhtml?gid=1707354824&single=true&headers=false";
     const BASE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQiOW6EsIY08fwxSGlEilFuC4V7IMp2nulPVp9sAGS_rd9jBQ3kTVD89v72oq6nEBRhc3gVoQN2WtAy/pub?gid=1707354824&single=true&output=csv";
 
-    // Encabezados exactos de presentación (normalizados para comparar sin importar espacios o mayúsculas)
     const HEADER_LABELS = new Set([
       "100 g",
       "250 g",
@@ -105,21 +258,215 @@
     let headers = [];
     let rows = [];
     let sectionHeaderIndexes = new Set();
+    let cart = []; // { id, nombre, peso, unitPrice, priceText, qty }
 
     const statusEl = document.getElementById("status");
+    const btnSheet = document.getElementById("btnSheet");
     const btnRefresh = document.getElementById("btnRefresh");
     const btnPdf = document.getElementById("btnPdf");
     const container = document.getElementById("tableContainer");
+    const cartItemsEl = document.getElementById("cartItems");
+    const cartCountEl = document.getElementById("cartCount");
+    const cartTotalEl = document.getElementById("cartTotal");
+    const btnCopyTxt = document.getElementById("btnCopyTxt");
+    const btnClearCart = document.getElementById("btnClearCart");
+    const toastEl = document.getElementById("toast");
+
+    btnSheet.href = SHEET_URL;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+    }
 
     function normalizarCelda(valor) {
-      return String(valor ?? "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
+      return String(valor ?? "").replace(/\s+/g, " ").trim().toLowerCase();
     }
 
     function esFilaEncabezadoPresentacion(row) {
       return row.some(cell => HEADER_LABELS.has(normalizarCelda(cell)));
+    }
+
+    function parsePrice(valor) {
+      const limpio = String(valor ?? "").replace(/[^0-9,.-]/g, "").trim();
+      if (!limpio) return null;
+      let numStr = limpio;
+      if (limpio.includes(",") && limpio.includes(".")) {
+        numStr = limpio.replace(/\./g, "").replace(",", ".");
+      } else if (limpio.includes(",")) {
+        const parts = limpio.split(",");
+        numStr = parts[parts.length - 1].length === 3 ? limpio.replace(/,/g, "") : limpio.replace(",", ".");
+      } else if ((limpio.match(/\./g) || []).length > 1) {
+        numStr = limpio.replace(/\./g, "");
+      }
+      const n = Number(numStr);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+
+    function formatMoney(num) {
+      return new Intl.NumberFormat("es-AR", {
+        style: "currency",
+        currency: "ARS",
+        maximumFractionDigits: 0
+      }).format(num);
+    }
+
+    function buscarPesoEncabezado(rowIndex, colIndex) {
+      for (let r = rowIndex - 1; r >= 0; r--) {
+        if (!sectionHeaderIndexes.has(r)) continue;
+        const candidate = String(rows[r]?.[colIndex] ?? "").trim();
+        if (candidate && HEADER_LABELS.has(normalizarCelda(candidate))) {
+          return candidate;
+        }
+        for (let c = colIndex; c >= 0; c--) {
+          const fallback = String(rows[r]?.[c] ?? "").trim();
+          if (fallback && HEADER_LABELS.has(normalizarCelda(fallback))) {
+            return fallback;
+          }
+        }
+      }
+      return String(headers[colIndex] ?? "Presentación").trim();
+    }
+
+    function buscarNombreProducto(row, colIndex) {
+      for (let c = 0; c < colIndex; c++) {
+        const val = String(row[c] ?? "").trim();
+        if (val && parsePrice(val) === null) {
+          return val;
+        }
+      }
+      return String(row[0] ?? "Producto").trim();
+    }
+
+    function addToCart(nombre, peso, priceText, unitPrice) {
+      const id = `${normalizarCelda(nombre)}|${normalizarCelda(peso)}|${unitPrice}`;
+      const existing = cart.find(item => item.id === id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ id, nombre, peso, priceText, unitPrice, qty: 1 });
+      }
+      renderCart();
+      showToast(`Agregado: ${nombre} (${peso})`);
+    }
+
+    function updateQty(id, qty) {
+      const n = Math.floor(Number(qty));
+      if (!Number.isFinite(n) || n <= 0) {
+        cart = cart.filter(item => item.id !== id);
+      } else {
+        const item = cart.find(i => i.id === id);
+        if (item) item.qty = n;
+      }
+      renderCart();
+    }
+
+    function removeItem(id) {
+      cart = cart.filter(item => item.id !== id);
+      renderCart();
+    }
+
+    function buildUtf8Txt() {
+      const lines = ["PEDIDO / SELECCIÓN", "----------------------------------------"];
+      let total = 0;
+      cart.forEach((item, idx) => {
+        const subtotal = item.unitPrice * item.qty;
+        total += subtotal;
+        lines.push(`${idx + 1}. ${item.nombre} — ${item.peso}`);
+        lines.push(`   Cantidad: ${item.qty} | Unitario: ${item.priceText} | Subtotal: ${formatMoney(subtotal)}`);
+      });
+      lines.push("----------------------------------------");
+      lines.push(`TOTAL: ${formatMoney(total)}`);
+      return "\uFEFF" + lines.join("\n");
+    }
+
+    async function copyTxtUtf8() {
+      if (cart.length === 0) return;
+      const text = buildUtf8Txt();
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("TXT UTF-8 copiado al portapapeles");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("TXT UTF-8 copiado al portapapeles");
+      }
+    }
+
+    function renderCart() {
+      const totalUnits = cart.reduce((acc, i) => acc + i.qty, 0);
+      const totalPrice = cart.reduce((acc, i) => acc + i.unitPrice * i.qty, 0);
+
+      cartCountEl.textContent = String(totalUnits);
+      cartTotalEl.textContent = formatMoney(totalPrice);
+      btnCopyTxt.disabled = cart.length === 0;
+
+      if (cart.length === 0) {
+        cartItemsEl.innerHTML = `<p class="cart-empty">Hacé clic en cualquier precio de la tabla para agregarlo.</p>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      cart.forEach(item => {
+        const box = document.createElement("div");
+        box.className = "cart-item";
+
+        const title = document.createElement("div");
+        title.className = "cart-item-title";
+        title.textContent = item.nombre;
+
+        const meta = document.createElement("div");
+        meta.className = "cart-item-meta";
+        meta.textContent = `${item.peso} · ${item.priceText} c/u · Subtotal: ${formatMoney(item.unitPrice * item.qty)}`;
+
+        const controls = document.createElement("div");
+        controls.className = "cart-item-controls";
+
+        const qtyBox = document.createElement("div");
+        qtyBox.className = "qty-box";
+
+        const btnMinus = document.createElement("button");
+        btnMinus.className = "btn btn-secondary btn-sm";
+        btnMinus.style.color = "#17171c";
+        btnMinus.style.borderColor = "#17171c";
+        btnMinus.textContent = "−";
+        btnMinus.addEventListener("click", () => updateQty(item.id, item.qty - 1));
+
+        const qtyInput = document.createElement("input");
+        qtyInput.type = "number";
+        qtyInput.min = "1";
+        qtyInput.className = "qty-input";
+        qtyInput.value = String(item.qty);
+        qtyInput.addEventListener("change", () => updateQty(item.id, qtyInput.value));
+
+        const btnPlus = document.createElement("button");
+        btnPlus.className = "btn btn-secondary btn-sm";
+        btnPlus.style.color = "#17171c";
+        btnPlus.style.borderColor = "#17171c";
+        btnPlus.textContent = "+";
+        btnPlus.addEventListener("click", () => updateQty(item.id, item.qty + 1));
+
+        qtyBox.append(btnMinus, qtyInput, btnPlus);
+
+        const btnDel = document.createElement("button");
+        btnDel.className = "btn btn-danger btn-sm";
+        btnDel.textContent = "Eliminar";
+        btnDel.addEventListener("click", () => removeItem(item.id));
+
+        controls.append(qtyBox, btnDel);
+        box.append(title, meta, controls);
+        frag.appendChild(box);
+      });
+
+      cartItemsEl.replaceChildren(frag);
     }
 
     async function cargarPlanilla() {
@@ -201,12 +548,23 @@
       const tbody = document.createElement("tbody");
       body.forEach((row, rowIndex) => {
         const tr = document.createElement("tr");
-        if (sectionHeaderIndexes.has(rowIndex)) {
-          tr.classList.add("row-header");
-        }
-        row.forEach(cell => {
+        const isHeaderRow = sectionHeaderIndexes.has(rowIndex);
+        if (isHeaderRow) tr.classList.add("row-header");
+
+        row.forEach((cell, colIndex) => {
           const td = document.createElement("td");
           td.textContent = cell;
+
+          const priceVal = !isHeaderRow ? parsePrice(cell) : null;
+          if (priceVal !== null) {
+            td.classList.add("price-cell");
+            td.title = "Clic para agregar al carrito";
+            td.addEventListener("click", () => {
+              const nombre = buscarNombreProducto(row, colIndex);
+              const peso = buscarPesoEncabezado(rowIndex, colIndex);
+              addToCart(nombre, peso, cell, priceVal);
+            });
+          }
           tr.appendChild(td);
         });
         tbody.appendChild(tr);
@@ -225,16 +583,8 @@
         body: rows,
         startY: 12,
         margin: { top: 12, right: 8, bottom: 12, left: 8 },
-        styles: {
-          fontSize: 7.5,
-          cellPadding: 1.8,
-          overflow: "linebreak"
-        },
-        headStyles: {
-          fillColor: [23, 23, 28],
-          textColor: [243, 238, 226],
-          fontStyle: "bold"
-        },
+        styles: { fontSize: 7.5, cellPadding: 1.8, overflow: "linebreak" },
+        headStyles: { fillColor: [23, 23, 28], textColor: [243, 238, 226], fontStyle: "bold" },
         didParseCell(data) {
           if (data.section === "body" && sectionHeaderIndexes.has(data.row.index)) {
             data.cell.styles.fillColor = [233, 249, 178];
@@ -248,6 +598,11 @@
       doc.save("planilla-vertical.pdf");
     });
 
+    btnCopyTxt.addEventListener("click", copyTxtUtf8);
+    btnClearCart.addEventListener("click", () => {
+      cart = [];
+      renderCart();
+    });
     btnRefresh.addEventListener("click", cargarPlanilla);
     cargarPlanilla();
   </script>
