@@ -13,11 +13,12 @@
       font-family: system-ui, -apple-system, sans-serif;
       background-color: #f3eee2;
       color: #17171c;
+      overflow-x: hidden;
     }
     .toolbar {
       position: sticky;
       top: 0;
-      z-index: 20;
+      z-index: 30;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -49,18 +50,13 @@
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .status { font-size: 0.85rem; color: #c1f11d; }
 
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 340px;
-      gap: 18px;
-      padding: 20px;
-      align-items: start;
+    /* Lista a 100vw */
+    .container {
+      width: 100vw;
+      max-width: 100vw;
+      padding: 16px;
+      overflow-x: auto;
     }
-    @media (max-width: 980px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-
-    .container { overflow-x: auto; }
     .msg {
       background: #ffffff;
       border-left: 4px solid #17171c;
@@ -107,31 +103,54 @@
       outline-offset: -2px;
     }
 
+    /* Drawer / Carrito desplegable */
+    .cart-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(23, 23, 28, 0.45);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .cart-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
     .cart-panel {
-      position: sticky;
-      top: 68px;
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(390px, 100vw);
+      height: 100vh;
+      z-index: 50;
       background: #ffffff;
-      border: 2px solid #17171c;
-      border-radius: 8px;
-      padding: 14px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      border-left: 2px solid #17171c;
+      padding: 16px;
+      box-shadow: -8px 0 24px rgba(0, 0, 0, 0.18);
       display: flex;
       flex-direction: column;
       gap: 12px;
+      transform: translateX(100%);
+      transition: transform 0.22s ease;
+    }
+    .cart-panel.open {
+      transform: translateX(0);
     }
     .cart-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
       border-bottom: 2px solid #17171c;
-      padding-bottom: 8px;
+      padding-bottom: 10px;
+      gap: 8px;
     }
     .cart-header h2 { font-size: 1rem; }
     .cart-items {
+      flex: 1;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 55vh;
       overflow-y: auto;
     }
     .cart-empty {
@@ -158,7 +177,7 @@
     }
     .qty-box { display: inline-flex; align-items: center; gap: 4px; }
     .qty-input {
-      width: 48px;
+      width: 52px;
       padding: 3px 6px;
       border: 1px solid #17171c;
       border-radius: 4px;
@@ -181,8 +200,8 @@
     .toast {
       position: fixed;
       bottom: 18px;
-      right: 18px;
-      z-index: 50;
+      left: 18px;
+      z-index: 60;
       background: #17171c;
       color: #c1f11d;
       padding: 10px 14px;
@@ -216,30 +235,35 @@
         Ver sheet original
       </a>
       <button id="btnRefresh" class="btn btn-secondary">Actualizar</button>
+      <button id="btnToggleCart" class="btn btn-secondary" aria-expanded="false" aria-controls="cartPanel">
+        Carrito (<span id="cartCount">0</span>)
+      </button>
       <button id="btnPdf" class="btn btn-primary" disabled>Descargar PDF</button>
     </div>
   </header>
 
-  <div class="layout">
-    <main class="container" id="tableContainer"></main>
+  <main class="container" id="tableContainer"></main>
 
-    <aside class="cart-panel" aria-label="Carrito">
-      <div class="cart-header">
-        <h2>Carrito (<span id="cartCount">0</span>)</h2>
+  <div id="cartBackdrop" class="cart-backdrop"></div>
+  <aside id="cartPanel" class="cart-panel" aria-label="Carrito" aria-hidden="true">
+    <div class="cart-header">
+      <h2>Carrito</h2>
+      <div style="display:flex;gap:6px;">
         <button id="btnClearCart" class="btn btn-secondary btn-sm" style="color:#17171c;border-color:#17171c;">Vaciar</button>
+        <button id="btnCloseCart" class="btn btn-secondary btn-sm" style="color:#17171c;border-color:#17171c;">Cerrar</button>
       </div>
-      <div id="cartItems" class="cart-items">
-        <p class="cart-empty">Hacé clic en cualquier precio de la tabla para agregarlo.</p>
+    </div>
+    <div id="cartItems" class="cart-items">
+      <p class="cart-empty">Hacé clic en cualquier precio de la tabla para agregarlo.</p>
+    </div>
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>Total estimado</span>
+        <span id="cartTotal">$0</span>
       </div>
-      <div class="cart-footer">
-        <div class="cart-total">
-          <span>Total estimado</span>
-          <span id="cartTotal">$0</span>
-        </div>
-        <button id="btnCopyTxt" class="btn btn-primary" disabled>Copiar TXT UTF-8</button>
-      </div>
-    </aside>
-  </div>
+      <button id="btnCopyTxt" class="btn btn-primary" disabled>Copiar TXT UTF-8</button>
+    </div>
+  </aside>
 
   <div id="toast" class="toast"></div>
 
@@ -258,12 +282,16 @@
     let headers = [];
     let rows = [];
     let sectionHeaderIndexes = new Set();
-    let cart = []; // { id, nombre, peso, unitPrice, priceText, qty }
+    let cart = [];
 
     const statusEl = document.getElementById("status");
     const btnSheet = document.getElementById("btnSheet");
     const btnRefresh = document.getElementById("btnRefresh");
     const btnPdf = document.getElementById("btnPdf");
+    const btnToggleCart = document.getElementById("btnToggleCart");
+    const btnCloseCart = document.getElementById("btnCloseCart");
+    const cartBackdrop = document.getElementById("cartBackdrop");
+    const cartPanel = document.getElementById("cartPanel");
     const container = document.getElementById("tableContainer");
     const cartItemsEl = document.getElementById("cartItems");
     const cartCountEl = document.getElementById("cartCount");
@@ -273,6 +301,20 @@
     const toastEl = document.getElementById("toast");
 
     btnSheet.href = SHEET_URL;
+
+    function setCartOpen(open) {
+      cartPanel.classList.toggle("open", open);
+      cartBackdrop.classList.toggle("open", open);
+      cartPanel.setAttribute("aria-hidden", String(!open));
+      btnToggleCart.setAttribute("aria-expanded", String(open));
+    }
+
+    btnToggleCart.addEventListener("click", () => setCartOpen(!cartPanel.classList.contains("open")));
+    btnCloseCart.addEventListener("click", () => setCartOpen(false));
+    cartBackdrop.addEventListener("click", () => setCartOpen(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") setCartOpen(false);
+    });
 
     function showToast(msg) {
       toastEl.textContent = msg;
@@ -289,19 +331,17 @@
       return row.some(cell => HEADER_LABELS.has(normalizarCelda(cell)));
     }
 
+    // El punto (.) siempre separa miles; la coma (,) si existe separa decimales
     function parsePrice(valor) {
-      const limpio = String(valor ?? "").replace(/[^0-9,.-]/g, "").trim();
-      if (!limpio) return null;
-      let numStr = limpio;
-      if (limpio.includes(",") && limpio.includes(".")) {
-        numStr = limpio.replace(/\./g, "").replace(",", ".");
-      } else if (limpio.includes(",")) {
-        const parts = limpio.split(",");
-        numStr = parts[parts.length - 1].length === 3 ? limpio.replace(/,/g, "") : limpio.replace(",", ".");
-      } else if ((limpio.match(/\./g) || []).length > 1) {
-        numStr = limpio.replace(/\./g, "");
+      const raw = String(valor ?? "").trim();
+      if (!raw) return null;
+      // Descarta rangos o textos no monetarios largos
+      if (!/^\$?\s*\d{1,3}(\.\d{3})*(,\d+)?$|^\$?\s*\d+(,\d+)?$/.test(raw)) {
+        return null;
       }
-      const n = Number(numStr);
+      const sinSimbolo = raw.replace(/\$/g, "").replace(/\s+/g, "");
+      const normalizado = sinSimbolo.replace(/\./g, "").replace(",", ".");
+      const n = Number(normalizado);
       return Number.isFinite(n) && n > 0 ? n : null;
     }
 
@@ -309,7 +349,8 @@
       return new Intl.NumberFormat("es-AR", {
         style: "currency",
         currency: "ARS",
-        maximumFractionDigits: 0
+        minimumFractionDigits: Number.isInteger(num) ? 0 : 2,
+        maximumFractionDigits: 2
       }).format(num);
     }
 
