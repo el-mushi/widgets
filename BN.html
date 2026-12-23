@@ -15,6 +15,35 @@
       color: #17171c;
       overflow-x: hidden;
     }
+
+    /* Preloader MUSHI Scramble */
+    .mushi-preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      background: rgba(23, 23, 28, 0.55);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      opacity: 1;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    .mushi-preloader.is-done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .mushi-scramble-word {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(2.5rem, 10vw, 7rem);
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      color: #f3eee2;
+      text-transform: uppercase;
+      user-select: none;
+    }
+
     .toolbar {
       position: sticky;
       top: 0;
@@ -221,6 +250,11 @@
 </head>
 <body>
 
+  <!-- Preloader -->
+  <div id="mushiPreloader" class="mushi-preloader" aria-hidden="true">
+    <span id="mushiWord" class="mushi-scramble-word">MUSHI</span>
+  </div>
+
   <header class="toolbar">
     <h1>Planilla pública</h1>
     <div class="actions">
@@ -268,6 +302,55 @@
   <div id="toast" class="toast"></div>
 
   <script>
+    // Preloader MUSHI Scramble (2 segundos)
+    (() => {
+      const TARGET = "MUSHI";
+      const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#@%&*";
+      const DURATION_MS = 2000;
+      const FRAME_MS = 35;
+
+      const overlay = document.getElementById("mushiPreloader");
+      const wordEl = document.getElementById("mushiWord");
+      if (!overlay || !wordEl) return;
+
+      const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const start = performance.now();
+
+      function finish() {
+        wordEl.textContent = TARGET;
+        overlay.classList.add("is-done");
+        overlay.addEventListener("transitionend", () => overlay.remove(), { once: true });
+      }
+
+      if (prefersReduced) {
+        setTimeout(finish, DURATION_MS);
+        return;
+      }
+
+      const timer = setInterval(() => {
+        const elapsed = performance.now() - start;
+        const progress = Math.min(elapsed / DURATION_MS, 1);
+
+        const revealedCount = Math.floor(progress * TARGET.length);
+        let output = "";
+
+        for (let i = 0; i < TARGET.length; i++) {
+          if (i < revealedCount || progress === 1) {
+            output += TARGET[i];
+          } else {
+            output += CHARS[Math.floor(Math.random() * CHARS.length)];
+          }
+        }
+
+        wordEl.textContent = output;
+
+        if (progress >= 1) {
+          clearInterval(timer);
+          finish();
+        }
+      }, FRAME_MS);
+    })();
+
     const SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQiOW6EsIY08fwxSGlEilFuC4V7IMp2nulPVp9sAGS_rd9jBQ3kTVD89v72oq6nEBRhc3gVoQN2WtAy/pubhtml?gid=1707354824&single=true&headers=false";
     const BASE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQiOW6EsIY08fwxSGlEilFuC4V7IMp2nulPVp9sAGS_rd9jBQ3kTVD89v72oq6nEBRhc3gVoQN2WtAy/pub?gid=1707354824&single=true&output=csv";
 
@@ -327,6 +410,11 @@
       return String(valor ?? "").replace(/\s+/g, " ").trim().toLowerCase();
     }
 
+    function normalizarPesoCarrito(peso) {
+      const limpia = String(peso ?? "").replace(/\s+/g, " ").trim();
+      return limpia.toLowerCase() === "1 kg" ? "1 KG / UN" : limpia;
+    }
+
     function esFilaEncabezadoPresentacion(row) {
       return row.some(cell => HEADER_LABELS.has(normalizarCelda(cell)));
     }
@@ -335,7 +423,6 @@
     function parsePrice(valor) {
       const raw = String(valor ?? "").trim();
       if (!raw) return null;
-      // Descarta rangos o textos no monetarios largos
       if (!/^\$?\s*\d{1,3}(\.\d{3})*(,\d+)?$|^\$?\s*\d+(,\d+)?$/.test(raw)) {
         return null;
       }
@@ -382,15 +469,16 @@
     }
 
     function addToCart(nombre, peso, priceText, unitPrice) {
-      const id = `${normalizarCelda(nombre)}|${normalizarCelda(peso)}|${unitPrice}`;
+      const pesoCarrito = normalizarPesoCarrito(peso);
+      const id = `${normalizarCelda(nombre)}|${normalizarCelda(pesoCarrito)}|${unitPrice}`;
       const existing = cart.find(item => item.id === id);
       if (existing) {
         existing.qty += 1;
       } else {
-        cart.push({ id, nombre, peso, priceText, unitPrice, qty: 1 });
+        cart.push({ id, nombre, peso: pesoCarrito, priceText, unitPrice, qty: 1 });
       }
       renderCart();
-      showToast(`Agregado: ${nombre} (${peso})`);
+      showToast(`Agregado: ${nombre} (${pesoCarrito})`);
     }
 
     function updateQty(id, qty) {
