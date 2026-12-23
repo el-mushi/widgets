@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planilla - CSV en UTF-8 y PDF</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: #f3eee2;
+      color: #17171c;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background-color: #17171c;
+      color: #f3eee2;
+      flex-wrap: wrap;
+    }
+    .toolbar h1 { font-size: 1rem; font-weight: 600; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      padding: 8px 16px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      border: 2px solid transparent;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn-primary { background-color: #c1f11d; color: #17171c; }
+    .btn-secondary { background-color: transparent; color: #f3eee2; border-color: #f3eee2; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-size: 0.85rem; color: #c1f11d; }
+    .container { padding: 20px; overflow-x: auto; }
+    .msg {
+      background: #ffffff;
+      border-left: 4px solid #17171c;
+      padding: 14px 16px;
+      border-radius: 6px;
+      line-height: 1.5;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #ffffff;
+      font-size: 0.875rem;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+    th, td {
+      border: 1px solid #d4d4d8;
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background-color: #17171c;
+      color: #f3eee2;
+      font-weight: 600;
+    }
+    tr:nth-child(even) td { background-color: #faf9f6; }
+  </style>
+</head>
+<body>
+
+  <header class="toolbar">
+    <h1>Planilla pública</h1>
+    <div class="actions">
+      <span id="status" class="status">Descargando CSV...</span>
+      <button id="btnRefresh" class="btn btn-secondary">Actualizar</button>
+      <button id="btnPdf" class="btn btn-primary" disabled>Descargar PDF</button>
+    </div>
+  </header>
+
+  <main class="container" id="tableContainer"></main>
+
+  <script>
+    const BASE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQiOW6EsIY08fwxSGlEilFuC4V7IMp2nulPVp9sAGS_rd9jBQ3kTVD89v72oq6nEBRhc3gVoQN2WtAy/pub?gid=1707354824&single=true&output=csv";
+
+    let headers = [];
+    let rows = [];
+
+    const statusEl = document.getElementById("status");
+    const btnRefresh = document.getElementById("btnRefresh");
+    const btnPdf = document.getElementById("btnPdf");
+    const container = document.getElementById("tableContainer");
+
+    async function cargarPlanilla() {
+      btnPdf.disabled = true;
+      btnRefresh.disabled = true;
+      statusEl.textContent = "Descargando CSV...";
+
+      try {
+        // Cache-busting para forzar datos frescos en cada carga/actualización
+        const url = `${BASE_CSV_URL}&_t=${Date.now()}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const buffer = await res.arrayBuffer();
+        const csvUtf8 = new TextDecoder("utf-8").decode(buffer);
+
+        const parsed = Papa.parse(csvUtf8, { skipEmptyLines: true });
+        const rawData = parsed.data || [];
+
+        const nonEmptyRows = rawData.filter(row =>
+          row.some(cell => String(cell ?? "").trim() !== "")
+        );
+
+        if (nonEmptyRows.length === 0) {
+          container.innerHTML = `<div class="msg">La planilla no tiene contenido.</div>`;
+          statusEl.textContent = "Sin datos";
+          return;
+        }
+
+        const maxCols = Math.max(...nonEmptyRows.map(r => r.length));
+        const activeCols = [];
+        for (let c = 0; c < maxCols; c++) {
+          if (nonEmptyRows.some(r => String(r[c] ?? "").trim() !== "")) {
+            activeCols.push(c);
+          }
+        }
+
+        const cleaned = nonEmptyRows.map(row =>
+          activeCols.map(c => String(row[c] ?? "").trim())
+        );
+
+        headers = cleaned[0];
+        rows = cleaned.slice(1);
+
+        renderTable(headers, rows);
+        statusEl.textContent = `${rows.length} filas · UTF-8`;
+        btnPdf.disabled = false;
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Error al cargar";
+        container.innerHTML = `
+          <div class="msg">
+            No se pudo leer el CSV actualizado (${err.message}).<br>
+            Si abrís el archivo como <code>file://</code>, ejecutalo desde un servidor local (Live Server) o subilo a un hosting.
+          </div>
+        `;
+      } finally {
+        btnRefresh.disabled = false;
+      }
+    }
+
+    function renderTable(head, body) {
+      const table = document.createElement("table");
+
+      const thead = document.createElement("thead");
+      const trHead = document.createElement("tr");
+      head.forEach(text => {
+        const th = document.createElement("th");
+        th.textContent = text;
+        trHead.appendChild(th);
+      });
+      thead.appendChild(trHead);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      body.forEach(row => {
+        const tr = document.createElement("tr");
+        row.forEach(cell => {
+          const td = document.createElement("td");
+          td.textContent = cell;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+
+      container.replaceChildren(table);
+    }
+
+    btnPdf.addEventListener("click", () => {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: "l", unit: "mm", format: "a4" });
+
+      doc.autoTable({
+        head: [headers],
+        body: rows,
+        startY: 12,
+        margin: { top: 12, right: 10, bottom: 12, left: 10 },
+        styles: { fontSize: 8, cellPadding: 2, overflow: "linebreak" },
+        headStyles: {
+          fillColor: [23, 23, 28],
+          textColor: [243, 238, 226],
+          fontStyle: "bold"
+        },
+        showHead: "everyPage"
+      });
+
+      doc.save("planilla.pdf");
+    });
+
+    btnRefresh.addEventListener("click", cargarPlanilla);
+    cargarPlanilla();
+  </script>
+</body>
+</html>
