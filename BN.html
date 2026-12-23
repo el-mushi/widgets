@@ -68,6 +68,13 @@
       font-weight: 600;
     }
     tr:nth-child(even) td { background-color: #faf9f6; }
+    tr.row-header td {
+      background-color: #e9f9b2;
+      font-weight: 700;
+      color: #17171c;
+      border-top: 2px solid #17171c;
+      border-bottom: 2px solid #17171c;
+    }
   </style>
 </head>
 <body>
@@ -86,13 +93,34 @@
   <script>
     const BASE_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQiOW6EsIY08fwxSGlEilFuC4V7IMp2nulPVp9sAGS_rd9jBQ3kTVD89v72oq6nEBRhc3gVoQN2WtAy/pub?gid=1707354824&single=true&output=csv";
 
+    // Encabezados exactos de presentación (normalizados para comparar sin importar espacios o mayúsculas)
+    const HEADER_LABELS = new Set([
+      "100 g",
+      "250 g",
+      "500 g",
+      "1 kg",
+      "1 kg / un"
+    ]);
+
     let headers = [];
     let rows = [];
+    let sectionHeaderIndexes = new Set();
 
     const statusEl = document.getElementById("status");
     const btnRefresh = document.getElementById("btnRefresh");
     const btnPdf = document.getElementById("btnPdf");
     const container = document.getElementById("tableContainer");
+
+    function normalizarCelda(valor) {
+      return String(valor ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    }
+
+    function esFilaEncabezadoPresentacion(row) {
+      return row.some(cell => HEADER_LABELS.has(normalizarCelda(cell)));
+    }
 
     async function cargarPlanilla() {
       btnPdf.disabled = true;
@@ -100,7 +128,6 @@
       statusEl.textContent = "Descargando CSV...";
 
       try {
-        // Cache-busting para forzar datos frescos en cada carga/actualización
         const url = `${BASE_CSV_URL}&_t=${Date.now()}`;
         const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -130,14 +157,19 @@
         }
 
         const cleaned = nonEmptyRows.map(row =>
-          activeCols.map(c => String(row[c] ?? "").trim())
+          activeCols.map(c => String(row[c] ?? "").replace(/\s+/g, " ").trim())
         );
 
         headers = cleaned[0];
         rows = cleaned.slice(1);
+        sectionHeaderIndexes = new Set(
+          rows
+            .map((row, idx) => (esFilaEncabezadoPresentacion(row) ? idx : -1))
+            .filter(idx => idx !== -1)
+        );
 
         renderTable(headers, rows);
-        statusEl.textContent = `${rows.length} filas · UTF-8`;
+        statusEl.textContent = `${rows.length} filas · ${sectionHeaderIndexes.size} encabezados`;
         btnPdf.disabled = false;
       } catch (err) {
         console.error(err);
@@ -167,8 +199,11 @@
       table.appendChild(thead);
 
       const tbody = document.createElement("tbody");
-      body.forEach(row => {
+      body.forEach((row, rowIndex) => {
         const tr = document.createElement("tr");
+        if (sectionHeaderIndexes.has(rowIndex)) {
+          tr.classList.add("row-header");
+        }
         row.forEach(cell => {
           const td = document.createElement("td");
           td.textContent = cell;
@@ -183,23 +218,34 @@
 
     btnPdf.addEventListener("click", () => {
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "l", unit: "mm", format: "a4" });
+      const doc = new jsPDF({ orientation: "p", unit: "mm", format: "a4" });
 
       doc.autoTable({
         head: [headers],
         body: rows,
         startY: 12,
-        margin: { top: 12, right: 10, bottom: 12, left: 10 },
-        styles: { fontSize: 8, cellPadding: 2, overflow: "linebreak" },
+        margin: { top: 12, right: 8, bottom: 12, left: 8 },
+        styles: {
+          fontSize: 7.5,
+          cellPadding: 1.8,
+          overflow: "linebreak"
+        },
         headStyles: {
           fillColor: [23, 23, 28],
           textColor: [243, 238, 226],
           fontStyle: "bold"
         },
+        didParseCell(data) {
+          if (data.section === "body" && sectionHeaderIndexes.has(data.row.index)) {
+            data.cell.styles.fillColor = [233, 249, 178];
+            data.cell.styles.textColor = [23, 23, 28];
+            data.cell.styles.fontStyle = "bold";
+          }
+        },
         showHead: "everyPage"
       });
 
-      doc.save("planilla.pdf");
+      doc.save("planilla-vertical.pdf");
     });
 
     btnRefresh.addEventListener("click", cargarPlanilla);
